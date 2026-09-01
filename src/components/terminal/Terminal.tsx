@@ -17,6 +17,8 @@ import { useProgressStore } from "@/lib/storage/progress-store";
 import { CommandBreakdown } from "./CommandBreakdown";
 import { WhyExplainerModal } from "../timeline/WhyExplainer";
 import { RESOURCE_ALIASES } from "@/lib/kubernetes/parser";
+import { QuickActionDock } from "./QuickActionDock";
+import { soundEffects } from "@/lib/audio/sound-effects";
 
 export interface TerminalEntry {
   id: string;
@@ -35,7 +37,7 @@ export function Terminal({ className }: { className?: string }) {
         output: `Kubernetes control plane is running at https://192.168.1.10:6443
 CoreDNS is running at https://192.168.1.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
 
-Welcome to KubeVisual Terminal! Type kubectl commands below.
+Welcome to KubeVisual Terminal! Type kubectl commands or click any Quick Action below.
 Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
         exitCode: 0,
       },
@@ -59,12 +61,12 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
     terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history]);
 
-  const handleCommandSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const raw = input.trim();
-    if (!raw) return;
+  const executeRawCommand = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
 
-    if (raw === "clear") {
+    if (trimmed === "clear") {
+      soundEffects.playClick();
       setHistory([]);
       setInput("");
       setHistoryIndex(-1);
@@ -72,15 +74,21 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
     }
 
     const provider = getKubernetesProvider();
-    const result = await provider.executeCommand(raw);
+    const result = await provider.executeCommand(trimmed);
 
-    incrementCommandsCount(raw);
+    if (result.exitCode === 0) {
+      soundEffects.playSuccess();
+    } else {
+      soundEffects.playError();
+    }
+
+    incrementCommandsCount(trimmed);
 
     setHistory((prev) => [
       ...prev,
       {
         id: `cmd-${Date.now()}`,
-        command: raw,
+        command: trimmed,
         result,
         timestamp: new Date(),
       },
@@ -88,6 +96,11 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
 
     setInput("");
     setHistoryIndex(-1);
+  };
+
+  const handleCommandSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeRawCommand(input);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -140,17 +153,9 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
     const text = history.map((h) => `$ ${h.command}\n${h.result.output}`).join("\n\n");
     navigator.clipboard.writeText(text);
     setCopied(true);
+    soundEffects.playClick();
     setTimeout(() => setCopied(false), 2000);
   };
-
-  const quickSuggestions = [
-    "kubectl get nodes",
-    "kubectl get pods",
-    "kubectl run nginx --image=nginx",
-    "kubectl create deployment web --image=nginx",
-    "kubectl get services",
-    "kubectl get all",
-  ];
 
   return (
     <div className={`flex flex-col h-full bg-[#070b12] border border-border-subtle rounded-xl overflow-hidden shadow-2xl font-mono ${className}`}>
@@ -177,7 +182,10 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
           <button
-            onClick={() => setHistory([])}
+            onClick={() => {
+              soundEffects.playClick();
+              setHistory([]);
+            }}
             title="Clear Terminal"
             className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-surface-50 transition-colors"
           >
@@ -203,6 +211,7 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
+                    soundEffects.playClick();
                     setSelectedWhy(entry.result.whyExplanation || null);
                   }}
                   className="flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/20 text-[10px] text-sky-300 hover:bg-sky-500/20 hover:text-sky-200 transition-colors"
@@ -233,24 +242,10 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
         <div ref={terminalEndRef} />
       </div>
 
-      {/* Suggested Quick Commands Ribbon */}
-      <div className="px-3 py-1.5 bg-surface-300/40 border-t border-border-subtle/40 flex items-center gap-1.5 overflow-x-auto text-[10px]">
-        <span className="text-slate-500 whitespace-nowrap">Suggested:</span>
-        {quickSuggestions.map((cmd) => (
-          <button
-            key={cmd}
-            onClick={() => setInput(cmd)}
-            className="px-2 py-0.5 rounded bg-surface-200 hover:bg-surface-50 border border-border-subtle/60 text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors"
-          >
-            {cmd}
-          </button>
-        ))}
-      </div>
-
       {/* Input Prompt Form */}
       <form
         onSubmit={handleCommandSubmit}
-        className="flex items-center gap-2 px-4 py-2.5 bg-surface-200/90 border-t border-border-subtle"
+        className="flex items-center gap-2 px-4 py-2 bg-surface-200/90 border-t border-border-subtle"
       >
         <span className="text-emerald-400 font-bold select-none text-sm">$</span>
         <input
@@ -259,7 +254,7 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="kubectl get pods | run nginx --image=nginx | create deployment... (Tab to autocomplete)"
+          placeholder="kubectl get pods | run nginx | scale... (Tab to autocomplete)"
           className="flex-1 bg-transparent text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono"
           autoFocus
         />
@@ -271,6 +266,9 @@ Try: 'kubectl get nodes' or 'kubectl run nginx --image=nginx'`,
           <CornerDownLeft className="w-3.5 h-3.5" />
         </button>
       </form>
+
+      {/* Quick Action Dock */}
+      <QuickActionDock onRunCommand={(cmd) => executeRawCommand(cmd)} />
 
       {/* Causality Modal */}
       <WhyExplainerModal

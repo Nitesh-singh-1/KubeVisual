@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: "default" | "success" | "warning" | "danger" | "info" | "purple" | "neutral";
+  variant?: "default" | "primary" | "success" | "warning" | "danger" | "info" | "purple" | "neutral";
   size?: "sm" | "md";
   dot?: boolean;
   pulse?: boolean;
@@ -19,6 +19,7 @@ export function Badge({
 }: BadgeProps) {
   const variantStyles = {
     default: "bg-surface-50 text-slate-300 border-border-subtle",
+    primary: "bg-blue-600/10 text-sky-400 border-blue-500/30",
     success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
     warning: "bg-amber-500/10 text-amber-400 border-amber-500/30",
     danger: "bg-rose-500/10 text-rose-400 border-rose-500/30",
@@ -29,6 +30,7 @@ export function Badge({
 
   const dotColors = {
     default: "bg-slate-400",
+    primary: "bg-sky-400",
     success: "bg-emerald-400",
     warning: "bg-amber-400",
     danger: "bg-rose-400",

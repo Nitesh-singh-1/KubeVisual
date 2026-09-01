@@ -16,55 +16,74 @@ import {
   CheckCircle2,
   ChevronDown,
   Layers,
+  Volume2,
+  VolumeX,
+  Trophy,
+  Stethoscope,
 } from "lucide-react";
 import { Button } from "../common/Button";
 import { Badge } from "../common/Badge";
 import { Modal } from "../common/Modal";
 import { CommandPalette } from "../common/CommandPalette";
+import { AchievementsModal } from "../gamification/AchievementsModal";
 import { getKubernetesProvider } from "@/lib/kubernetes/simulated-provider";
 import { SCENARIOS } from "@/lib/kubernetes/scenarios";
 import { useProgressStore } from "@/lib/storage/progress-store";
 import { MASTER_CURRICULUM } from "@/data/curriculum";
 import { MISSIONS } from "@/data/missions";
+import { analyzeClusterState } from "@/lib/diagnostics/analyzer";
+import { soundEffects } from "@/lib/audio/sound-effects";
 
 export function Header() {
   const pathname = usePathname();
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
+  const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [currentNs, setCurrentNs] = useState("default");
   const [namespaces, setNamespaces] = useState<string[]>(["default", "kube-system"]);
+  const [criticalIssuesCount, setCriticalIssuesCount] = useState(0);
 
   const {
     beginnerMode,
     toggleBeginnerMode,
     currentScenario,
     setCurrentScenario,
+    xp,
+    getLevelInfo,
+    soundEnabled,
+    toggleSound,
     getOverallProgressPercentage,
   } = useProgressStore();
 
   const progressPercent = getOverallProgressPercentage(MASTER_CURRICULUM.length, MISSIONS.length);
+  const { currentLevel } = getLevelInfo();
 
   useEffect(() => {
     const provider = getKubernetesProvider();
     const unsubscribe = provider.subscribe((state) => {
       setCurrentNs(state.currentNamespace);
       setNamespaces(state.namespaces.map((n) => n.metadata.name));
+      const report = analyzeClusterState(state);
+      setCriticalIssuesCount(report.criticalCount);
     });
     return () => unsubscribe();
   }, []);
 
   const handleNamespaceChange = (ns: string) => {
+    soundEffects.playClick();
     const provider = getKubernetesProvider();
     provider.setCurrentNamespace(ns);
   };
 
   const handleScenarioChange = (scenId: string) => {
+    soundEffects.playClick();
     const provider = getKubernetesProvider();
     provider.loadScenario(scenId);
     setCurrentScenario(scenId);
   };
 
   const handleReset = (scope: "all" | "namespace") => {
+    soundEffects.playHeal();
     const provider = getKubernetesProvider();
     provider.resetCluster(scope, currentNs);
     setIsResetModalOpen(false);
@@ -80,9 +99,9 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-surface-300/80 backdrop-blur-md">
-        <div className="flex h-14 items-center justify-between px-4 sm:px-6">
+        <div className="flex h-14 items-center justify-between px-3 sm:px-6">
           {/* Left: Brand & Cluster Badge */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <Link href="/" className="flex items-center gap-2.5 group">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
                 <Boxes className="w-5 h-5 text-white" />
@@ -115,7 +134,7 @@ export function Header() {
                   href={link.href}
                   className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
                     isActive
-                      ? "bg-blue-600/20 text-sky-300 border border-blue-500/30"
+                      ? "bg-blue-600/20 text-sky-300 border border-blue-500/30 font-semibold"
                       : "text-slate-400 hover:text-slate-200 hover:bg-surface-50"
                   }`}
                 >
@@ -126,8 +145,8 @@ export function Header() {
             })}
           </nav>
 
-          {/* Right: Controls, Namespace, Scenario, Palette, Reset */}
-          <div className="flex items-center gap-2.5">
+          {/* Right: Controls, Doctor Pill, XP Modal, Sound, Reset */}
+          <div className="flex items-center gap-2">
             {/* Namespace Selector */}
             <div className="hidden sm:flex items-center gap-1.5 bg-surface-200 border border-border-subtle rounded-lg px-2.5 py-1 text-xs text-slate-300">
               <span className="text-slate-400 text-[11px]">ns:</span>
@@ -160,18 +179,40 @@ export function Header() {
               </select>
             </div>
 
-            {/* Beginner Mode Toggle */}
-            <button
-              onClick={toggleBeginnerMode}
-              title="Toggle beginner-friendly command explanations"
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                beginnerMode
-                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                  : "bg-surface-200 text-slate-400 border-border-subtle hover:text-slate-200"
+            {/* KubeDoctor Health Pill (in Playground) */}
+            <Link
+              href="/playground?tab=doctor"
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-colors ${
+                criticalIssuesCount > 0
+                  ? "bg-rose-500/10 text-rose-300 border-rose-500/30 animate-pulse"
+                  : "bg-surface-200 text-slate-400 border-border-subtle hover:text-emerald-300"
               }`}
+              title="KubeDoctor Cluster Health Audit"
             >
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>Beginner Mode: {beginnerMode ? "ON" : "OFF"}</span>
+              <Stethoscope className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Doctor {criticalIssuesCount > 0 ? `(${criticalIssuesCount} 🔴)` : "✓"}</span>
+            </Link>
+
+            {/* XP & Achievements Pill */}
+            <button
+              onClick={() => {
+                soundEffects.playClick();
+                setIsAchievementsOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-200 border border-border-subtle hover:border-amber-500/50 hover:bg-surface-100 transition-all group"
+              title="View XP & Badges"
+            >
+              <Trophy className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+              <span className="text-xs font-mono font-bold text-amber-300">{xp} XP</span>
+            </button>
+
+            {/* Sound Toggle */}
+            <button
+              onClick={toggleSound}
+              title={soundEnabled ? "Mute Sound Effects" : "Enable Sound Effects"}
+              className="p-1.5 rounded-lg bg-surface-200 border border-border-subtle hover:text-white text-slate-400 transition-colors"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-sky-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
             </button>
 
             {/* Reset Cluster Button */}
@@ -191,28 +232,21 @@ export function Header() {
               size="sm"
               icon={<Command className="w-3.5 h-3.5 text-slate-400" />}
               onClick={() => setIsCmdPaletteOpen(true)}
-              className="gap-1.5 font-mono text-xs"
+              className="gap-1.5 font-mono text-xs hidden sm:flex"
             >
-              <span className="hidden md:inline">Search</span>
               <kbd className="text-[10px] px-1 py-0.5 rounded bg-surface-50 border border-border-subtle text-slate-400">
                 ⌘K
               </kbd>
             </Button>
-
-            {/* Journey Progress Pill */}
-            <Link
-              href="/curriculum"
-              className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-200 border border-border-subtle hover:border-slate-600 transition-colors"
-            >
-              <div className="w-2 h-2 rounded-full bg-sky-400" />
-              <span className="text-xs font-mono text-slate-300 font-semibold">{progressPercent}%</span>
-            </Link>
           </div>
         </div>
       </header>
 
       {/* Global Command Palette */}
       <CommandPalette isOpen={isCmdPaletteOpen} onClose={() => setIsCmdPaletteOpen(false)} />
+
+      {/* Achievements & XP Modal */}
+      <AchievementsModal isOpen={isAchievementsOpen} onClose={() => setIsAchievementsOpen(false)} />
 
       {/* Reset Confirmation Modal */}
       <Modal

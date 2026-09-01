@@ -18,6 +18,9 @@ import {
   Layers,
   Cpu,
   RefreshCw,
+  Stethoscope,
+  HeartPulse,
+  Award,
 } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { Badge } from "@/components/common/Badge";
@@ -27,8 +30,9 @@ import { SCENARIOS } from "@/lib/kubernetes/scenarios";
 import { useProgressStore } from "@/lib/storage/progress-store";
 
 export default function LandingPage() {
-  const { totalCommandsExecuted, completedMissions, getOverallProgressPercentage } = useProgressStore();
+  const { totalCommandsExecuted, xp, getLevelInfo, getOverallProgressPercentage } = useProgressStore();
   const overallPercent = getOverallProgressPercentage(MASTER_CURRICULUM.length, MISSIONS.length);
+  const { currentLevel } = getLevelInfo();
 
   return (
     <div className="flex-1 flex flex-col bg-[#080c14] text-slate-100 overflow-x-hidden">
@@ -43,7 +47,7 @@ export default function LandingPage() {
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-100 border border-blue-500/30 shadow-lg animate-fade-in">
             <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-xs font-mono text-sky-300 font-medium">
-              100% In-Browser Simulation • No Cluster Needed
+              100% In-Browser Kubernetes Simulation • No Live Cluster Needed
             </span>
           </div>
 
@@ -51,25 +55,28 @@ export default function LandingPage() {
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-tight">
             Learn Kubernetes by{" "}
             <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">
-              actually using it.
+              actually seeing it in action.
             </span>
           </h1>
 
           {/* Subtitle */}
           <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-300 leading-relaxed">
-            A browser-based Kubernetes learning playground where you can create resources, run real kubectl commands, break things, fix them, and learn without owning a cluster.
+            An ultra-visual, interactive playground inspired by DockerPlay. Explore control plane internals, run real kubectl commands, debug outages with KubeDoctor, and test container probe state machines without installing anything.
           </p>
 
           {/* Highlights Row */}
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-mono text-slate-400 pt-2">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> No cluster required
-            </span>
-            <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Zero installation
             </span>
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Interactive troubleshooting
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Under The Hood Flow Tracing
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> KubeDoctor Self-Healing
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Web Audio feedback
             </span>
           </div>
 
@@ -86,32 +93,32 @@ export default function LandingPage() {
               </Button>
             </Link>
 
-            <Link href="/curriculum">
+            <Link href="/playground?tab=internals">
               <Button
                 variant="secondary"
                 size="lg"
-                icon={<BookOpen className="w-4 h-4 text-sky-400" />}
+                icon={<Cpu className="w-4 h-4 text-indigo-400" />}
                 className="px-6"
               >
-                Explore Curriculum (16 Chapters)
+                Under The Hood Flow
               </Button>
             </Link>
 
-            <Link href="/missions">
+            <Link href="/playground?tab=doctor">
               <Button
                 variant="outline"
                 size="lg"
-                icon={<Target className="w-4 h-4 text-amber-400" />}
+                icon={<Stethoscope className="w-4 h-4 text-emerald-400" />}
                 className="px-6"
               >
-                DevOps Missions
+                KubeDoctor Studio
               </Button>
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Progress & Live Stats Banner (if user has used playground) */}
+      {/* Progress & Live Stats Banner */}
       <section className="py-6 bg-surface-200/40 border-b border-border-subtle">
         <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
           <div className="p-3 rounded-xl bg-surface-100/60 border border-border-subtle/50">
@@ -123,70 +130,132 @@ export default function LandingPage() {
             <div className="text-xs text-slate-400 mt-0.5">DevOps Missions</div>
           </div>
           <div className="p-3 rounded-xl bg-surface-100/60 border border-border-subtle/50">
-            <div className="text-2xl font-bold font-mono text-purple-400">100+</div>
-            <div className="text-xs text-slate-400 mt-0.5">MCQ Assessment Questions</div>
+            <div className="text-2xl font-bold font-mono text-purple-400">{xp} XP</div>
+            <div className="text-xs text-slate-400 mt-0.5">Rank: {currentLevel.title}</div>
           </div>
           <div className="p-3 rounded-xl bg-surface-100/60 border border-border-subtle/50">
             <div className="text-2xl font-bold font-mono text-emerald-400">
               {totalCommandsExecuted}
             </div>
-            <div className="text-xs text-slate-400 mt-0.5">Your Commands Executed</div>
+            <div className="text-xs text-slate-400 mt-0.5">Commands Executed</div>
           </div>
         </div>
       </section>
 
-      {/* Core Learning Philosophy Section */}
+      {/* Flagship Interactive Feature Modules */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 border-b border-border-subtle max-w-6xl mx-auto space-y-12">
         <div className="text-center space-y-3">
           <Badge variant="purple" size="md">
-            THE LEARNING WORKFLOW
+            INTERACTIVE LEARNING FEATURES
           </Badge>
           <h2 className="text-2xl sm:text-3xl font-bold text-white">
-            Learn → Execute → See What Happened → Understand
+            Six Visual Superpowers To Master Kubernetes
           </h2>
           <p className="text-sm text-slate-400 max-w-2xl mx-auto">
-            Reading static documentation is boring and ineffective. KubeVisual combines interactive terminal execution, live topology visualizers, and causality analysis.
+            Traditional tutorials only teach command syntax. KubeVisual shows you what happens behind the scenes with interactive diagrams, real-time packet animations, and automated diagnostics.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-2xl bg-surface-100 border border-border-subtle space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-sky-400">
-              <Terminal className="w-5 h-5" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Feature 1: Architecture & Internals */}
+          <Link
+            href="/playground?tab=internals"
+            className="p-6 rounded-2xl bg-surface-100 border border-border-subtle hover:border-indigo-500/50 hover:bg-surface-50/50 transition-all space-y-3 group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
+              <Cpu className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-100">Realistic kubectl CLI</h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Run real kubectl commands with flag support, tab autocompletion, output formatters (`-o wide`, `-o yaml`), and Beginner Mode command token decomposition.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-surface-100 border border-border-subtle space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
-              <Activity className="w-5 h-5" />
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-100 group-hover:text-indigo-300 transition-colors">
+                Under The Hood: Architecture Flow
+              </h3>
+              <Badge variant="purple" size="sm">NEW</Badge>
             </div>
-            <h3 className="text-base font-semibold text-slate-100">Visual Topology Canvas</h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Watch Pods dynamically spawn on Worker Nodes when you scale deployments, see Service endpoints bind to matching Pod IPs, and observe health status transitions.
+              Step-by-step token animation from client ➔ kube-apiserver ➔ etcd ➔ scheduler ➔ kubelet ➔ containerd ➔ kube-proxy. Click any component for interview secrets.
             </p>
-          </div>
+          </Link>
 
-          <div className="p-6 rounded-2xl bg-surface-100 border border-border-subtle space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          {/* Feature 2: KubeDoctor */}
+          <Link
+            href="/playground?tab=doctor"
+            className="p-6 rounded-2xl bg-surface-100 border border-border-subtle hover:border-emerald-500/50 hover:bg-surface-50/50 transition-all space-y-3 group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
+              <Stethoscope className="w-5 h-5" />
+            </div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-100 group-hover:text-emerald-300 transition-colors">
+                KubeDoctor: Diagnostic Studio
+              </h3>
+              <Badge variant="success" size="sm">HEAL</Badge>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Real-time cluster audit scanner. Detects CrashLoopBackOff, ImagePullBackOff, and mismatched Service selectors with one-click auto-healing.
+            </p>
+          </Link>
+
+          {/* Feature 3: Pod Lifecycle & Probes */}
+          <Link
+            href="/playground?tab=lifecycle"
+            className="p-6 rounded-2xl bg-surface-100 border border-border-subtle hover:border-purple-500/50 hover:bg-surface-50/50 transition-all space-y-3 group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-100 group-hover:text-purple-300 transition-colors">
+                Pod Lifecycle & Probes Lab
+              </h3>
+              <Badge variant="purple" size="sm">NEW</Badge>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Interactive probe sandbox. Toggle Liveness vs Readiness probe failures and observe container restarts vs Service traffic isolation.
+            </p>
+          </Link>
+
+          {/* Feature 4: Live Traffic Flow */}
+          <Link
+            href="/playground?tab=traffic"
+            className="p-6 rounded-2xl bg-surface-100 border border-border-subtle hover:border-sky-500/50 hover:bg-surface-50/50 transition-all space-y-3 group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-sky-600/20 border border-sky-500/30 flex items-center justify-center text-sky-400 group-hover:scale-110 transition-transform">
               <Zap className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-100">Live Traffic &amp; Load Balancing</h3>
+            <h3 className="text-base font-semibold text-slate-100 group-hover:text-sky-300 transition-colors">
+              Live Traffic & Load Balancing
+            </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Watch animated traffic packets flow from clients through Services and kube-proxy into balanced Pods, or bounce off broken selectors.
+              Watch animated traffic packets stream through ClusterIP Services, test Round-Robin algorithms, and inspect simulated latency telemetry.
             </p>
-          </div>
+          </Link>
 
+          {/* Feature 5: Terminal & Quick Actions */}
+          <Link
+            href="/playground"
+            className="p-6 rounded-2xl bg-surface-100 border border-border-subtle hover:border-blue-500/50 hover:bg-surface-50/50 transition-all space-y-3 group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+              <Terminal className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-semibold text-slate-100 group-hover:text-blue-300 transition-colors">
+              Realistic kubectl + Quick Actions
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Full CLI simulation with auto-complete, token explanations, and a floating Quick-Action dock for 1-click deployments and chaos drills.
+            </p>
+          </Link>
+
+          {/* Feature 6: XP & Gamification */}
           <div className="p-6 rounded-2xl bg-surface-100 border border-border-subtle space-y-3">
             <div className="w-10 h-10 rounded-xl bg-amber-600/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <Sparkles className="w-5 h-5" />
+              <Award className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-100">&quot;Why Did This Happen?&quot;</h3>
+            <h3 className="text-base font-semibold text-slate-100">
+              DevOps XP, Ranks & Badges
+            </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Click &quot;Why?&quot; on any executed command to inspect the exact causality chain: Deployment Controller → ReplicaSet → Scheduler → Kubelet → Endpoints.
+              Earn XP for executing commands, healing clusters in KubeDoctor, and passing quizzes. Unlock 10 collectible DevOps achievement badges.
             </p>
           </div>
         </div>
@@ -281,7 +350,7 @@ export default function LandingPage() {
             <Boxes className="w-4 h-4 text-sky-400" />
             <span className="text-slate-300 font-semibold">KubeVisual</span> — Kubernetes Interactive Education Platform
           </div>
-          <div>Built for learners, DevOps engineers, and students worldwide.</div>
+          <div>Inspired by DockerPlay. Built for learners and DevOps engineers worldwide.</div>
         </div>
       </footer>
     </div>
